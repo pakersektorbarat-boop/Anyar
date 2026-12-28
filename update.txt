@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>Holding AI &amp; Game Studio — Open-Floor 3D</title>
+<style>
+  :root {
+    --bg: #070b14; --panel: #10172a; --panel2: #16203a; --border: #28385f;
+    --text: #f1f5f9; --muted: #94a3b8;
+    --accentA: #38bdf8; --accentB: #c084fc;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "Roboto Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13.5px; overflow-x: hidden; }
+  .app { max-width: 580px; margin: 0 auto; padding: 7px 7px calc(74px + var(--safe-b)); }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 6px; background: #0f172a; border: 1.5px solid var(--border); border-radius: 10px; padding: 7px 10px; margin-bottom: 6px; }
+  .brand { font-weight: 800; font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; animation: pulse 1.5s infinite; }
+  .sub { font-family: var(--mono); font-size: 9.5px; color: var(--muted); margin-top: 1px; }
+  .clock-box { text-align: right; font-family: var(--mono); }
+  .clock-txt { font-weight: 800; font-size: 13px; color: #fbbf24; }
+  .shift-pill { font-size: 9px; padding: 2px 6px; border-radius: 99px; background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.45); display: inline-block; }
+
+  .switcher { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .sw-btn { border: 1.5px solid var(--border); background: #0d1426; color: #cbd5e1; border-radius: 9px; padding: 8px 6px; font-weight: 800; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .sw-btn.activeA { background: rgba(14,165,233,0.18); border-color: var(--accentA); color: #e0f2fe; }
+  .sw-btn.activeB { background: rgba(192,132,252,0.2); border-color: var(--accentB); color: #f3e8ff; box-shadow: 0 0 12px rgba(192,132,252,0.28); }
+
+  .stage-card { position: relative; background: radial-gradient(circle at 50% 40%, #16213e 0%, #060a14 85%); border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 7px; }
+  #world3d { display: block; width: 100%; height: 390px; touch-action: none; cursor: grab; }
+  #world3d:active { cursor: grabbing; }
+
+  .hud-top { position: absolute; top: 7px; left: 7px; right: 7px; display: flex; justify-content: space-between; align-items: center; gap: 4px; pointer-events: none; flex-wrap: wrap; }
+  .chip { background: rgba(7,11,20,0.84); border: 1px solid rgba(148,163,184,0.34); border-radius: 99px; padding: 3px 8px; font-family: var(--mono); font-size: 9.5px; color: #e2e8f0; pointer-events: auto; cursor: pointer; }
+  .chip.ot-on { background: rgba(217,119,6,0.35); border-color: #fbbf24; color: #fef3c7; }
+
+  .dpad-overlay { display: none; position: absolute; left: 9px; bottom: 48px; z-index: 6; background: rgba(7,11,20,0.72); border: 1px solid rgba(251,191,36,0.55); border-radius: 12px; padding: 6px; backdrop-filter: blur(4px); }
+  .dpad-overlay.show { display: block; }
+  .dpad-grid { display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); gap: 3px; }
+  .dp { background: #1e293b; border: 1px solid #475569; color: #fde68a; border-radius: 7px; font-size: 13px; font-weight: 800; display: grid; place-items: center; cursor: pointer; user-select: none; }
+  .dp:active { background: #d97706; color: #fff; }
+  .dp-empty { visibility: hidden; }
+
+  .tp-overlay { display: none; position: absolute; right: 9px; bottom: 48px; z-index: 6; flex-direction: column; gap: 4px; }
+  .tp-overlay.show { display: flex; }
+
+  .stage-bar { display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 6px 7px; background: rgba(9,14,26,0.95); border-top: 1px solid #223052; flex-wrap: wrap; }
+  .ctrl-g { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
+  .mbtn { background: #1a2645; border: 1px solid #334778; color: #e2e8f0; border-radius: 6px; padding: 4px 7px; font-size: 10.5px; font-weight: 700; min-height: 28px; cursor: pointer; }
+  .mbtn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .mbtn.walk { background: #b45309; border-color: #fbbf24; color: #fff; }
+
+  .view { display: none; }
+  .view.active { display: block; }
+  .card { background: var(--panel); border: 1.5px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .ctitle { font-family: var(--mono); font-size: 11px; font-weight: 800; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
+  textarea, input[type="text"], input[type="password"], input[type="number"], select { width: 100%; background: #090f1f; color: #f8fafc; border: 1.5px solid #2c3e68; border-radius: 8px; padding: 8px 9px; font-size: 13.5px; font-family: inherit; outline: none; }
+  textarea { min-height: 54px; resize: vertical; }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px; padding: 6px 8px; border-radius: 8px; border: 1.5px solid #334778; background: #1a2645; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; width: 100%; }
+  .btn-sm { min-height: 32px; font-size: 11.5px; }
+  .btn-pri { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #38bdf8; }
+  .btn-grn { background: linear-gradient(135deg, #059669, #047857); border-color: #34d399; }
+  .btn-amb { background: linear-gradient(135deg, #d97706, #b45309); border-color: #fbbf24; }
+  .btn-pur { background: linear-gradient(135deg, #7e22ce, #581c87); border-color: #c084fc; }
+  .btn-red { background: linear-gradient(135deg, #be123c, #9f1239); border-color: #fb7185; }
+
+  .acc-item { background: #0a1021; border: 1px solid #2c3e68; border-left: 4px solid #fbbf24; border-radius: 8px; padding: 9px; margin-bottom: 7px; }
+  .acc-item.satpam { border-left-color: #38bdf8; }
+  .acc-item.hrd { border-left-color: #c084fc; }
+  .acc-item.proyek { border-left-color: #34d399; }
+  .badge { font-family: var(--mono); font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 99px; background: #1e293b; border: 1px solid #475569; color: #fde68a; }
+
+  .row-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #0a1021; border: 1px solid #26365c; border-radius: 8px; padding: 8px 9px; margin-bottom: 6px; font-size: 12px; }
+  .log-list { max-height: 120px; overflow-y: auto; font-family: var(--mono); font-size: 10.5px; display: flex; flex-direction: column; gap: 4px; }
+  .log-it { background: #0a1021; border-left: 3px solid #38bdf8; padding: 4px 7px; border-radius: 4px; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .fld-lbl { display: block; font-family: var(--mono); font-size: 9.5px; color: #cbd5e1; margin: 8px 0 3px; text-transform: uppercase; }
+  .empty { text-align: center; padding: 18px 8px; color: var(--muted); border: 1.5px dashed #2e406b; border-radius: 9px; font-family: var(--mono); font-size: 11px; }
+
+  .bnav { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(7,11,20,0.96); border-top: 1.5px solid var(--border); padding: 4px 4px calc(4px + var(--safe-b)); z-index: 40; }
+  .bnav-in { max-width: 580px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+  .nb { background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--muted); min-height: 45px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 9px; font-weight: 700; cursor: pointer; position: relative; }
+  .nb .ico { font-size: 14px; }
+  .nb.active { background: var(--panel2); border-color: #38bdf8; color: #fff; }
+  .nbadge { position: absolute; top: 2px; right: 5px; background: #f43f5e; color: #fff; font-size: 9px; font-weight: 900; min-width: 15px; height: 15px; border-radius: 99px; display: none; place-items: center; }
+  .nbadge.show { display: grid; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(70px + var(--safe-b)); transform: translateX(-50%) translateY(10px); background: #0f172a; border: 1.5px solid #34d399; color: #fff; padding: 7px 12px; border-radius: 99px; font-size: 11.5px; font-weight: 700; opacity: 0; pointer-events: none; transition: 0.18s; z-index: 100; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div>
+      <div class="brand"><span class="dot"></span><span>HOLDING AI &amp; GAME STUDIO</span></div>
+      <div class="sub">OPEN-FLOOR · 2 SHIFT 24 JAM · SATPAM &amp; HRD → ACC CEO</div>
+    </div>
+    <div class="clock-box">
+      <div class="clock-txt" id="clockTxt">--:--</div>
+      <span class="shift-pill" id="shiftPill">SHIFT 1</span>
+    </div>
+  </header>
+
+  <div class="switcher">
+    <button class="sw-btn activeA" id="swA">🏢 Gedung A: Programmer</button>
+    <button class="sw-btn" id="swB">🎮 Gedung B: Gamer</button>
+  </div>
+
+  <!-- VIEW: KANTOR 3D -->
+  <section id="viewOffice" class="view active">
+    <div class="stage-card">
+      <div class="hud-top">
+        <div class="chip" id="hudCamMode">🎥 Orbit Bebas</div>
+        <div style="display:flex; gap:4px; pointer-events:auto;">
+          <button class="chip" id="btnBreakSim">☕ Tes Istirahat</button>
+          <button class="chip" id="btnOvertime">🌙 Lembur: OFF</button>
+        </div>
+      </div>
+
+      <canvas id="world3d"></canvas>
+
+      <div class="dpad-overlay" id="dpadBox">
+        <div class="dpad-grid">
+          <div class="dp-empty"></div>
+          <button class="dp" data-mv="up">▲</button>
+          <div class="dp-empty"></div>
+          <button class="dp" data-mv="left">◄</button>
+          <button class="dp" data-mv="center" style="font-size:10px;">CEO</button>
+          <button class="dp" data-mv="right">►</button>
+          <div class="dp-empty"></div>
+          <button class="dp" data-mv="down">▼</button>
+          <div class="dp-empty"></div>
+        </div>
+      </div>
+      <div class="tp-overlay" id="tpBox">
+        <button class="mbtn active" id="tpA">Masuk A</button>
+        <button class="mbtn" id="tpB">Masuk B</button>
+        <button class="mbtn" id="tpGate">Pagar Tengah</button>
+      </div>
+
+      <div class="stage-bar">
+        <div class="ctrl-g">
+          <button class="mbtn active" id="modeOrbit">Orbit</button>
+          <button class="mbtn" id="modeWalk">🚶 Keliling CEO</button>
+          <select id="povSelect" style="width:auto; min-height:28px; padding:2px 6px; font-size:10.5px;">
+            <option value="">POV Karyawan…</option>
+          </select>
+        </div>
+        <div class="ctrl-g">
+          <button class="mbtn" id="zOut">−</button>
+          <button class="mbtn" id="zIn">+</button>
+          <button class="mbtn" id="rotL">⟲</button>
+          <button class="mbtn" id="rotR">⟳</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ctitle">
+        <span id="cmdTitle">⚡ PERINTAH CEO — GEDUNG A</span>
+        <span class="badge" id="stackBadge">Berkas Pimpinan: 0</span>
+      </div>
+      <textarea id="cmdInput" placeholder="Kirim tugas ke kantor yang aktif — diproses tim, disaring HRD/Manajer/Dirut, lalu kamu tinggal ACC."></textarea>
+      <div class="btn-row">
+        <button class="btn btn-pri btn-sm" id="btnSendJob">▶ Kirim Tugas</button>
+        <button class="btn btn-amb btn-sm" id="btnSimEvent">🎲 Simulasi Tamu/HRD</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ctitle"><span>📡 LOG REAL-TIME KAWASAN</span></div>
+      <div class="log-list" id="logList"></div>
+    </div>
+  </section>
+
+  <!-- VIEW: ACC CEO -->
+  <section id="viewACC" class="view">
+    <div class="card">
+      <div class="ctitle"><span>✅ ANTREAN ACC CEO / OWNER</span><span class="badge" id="accCountBadge">0</span></div>
+      <div class="hint" style="margin-top:0; margin-bottom:7px;">Semua laporan proyek, <b>HRD (Izin / Resign / Pelamar Baru)</b>, dan <b>Satpam 24 Jam (Tamu/Kurir wajib lapor)</b> bermuara di sini.</div>
+      <div id="accList"></div>
+    </div>
+  </section>
+
+  <!-- VIEW: ABSEN / SHIFT -->
+  <section id="viewClock" class="view">
+    <div class="card">
+      <div class="ctitle"><span>🕒 CHECK-CLOCK &amp; 2 SHIFT (24 JAM)</span><span class="badge" id="clockWinBadge">AKTIF</span></div>
+      <div class="hint" style="margin-top:0; margin-bottom:7px;"><b>Shift 1:</b> 07:00–19:00 (istirahat 12:00) · <b>Shift 2:</b> 19:00–07:00 (istirahat 00:00). Pimpinan (Manajer/Wadir/Dirut) pulang malam kecuali <b>Lembur ON</b>.</div>
+      <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
+        <button class="btn btn-grn btn-sm" id="btnClockAll">✅ Check-Clock Shift Aktif</button>
+        <button class="btn btn-amb btn-sm" id="btnToggleOT2">🌙 Toggle Lembur</button>
+      </div>
+      <div id="clockList"></div>
+    </div>
+  </section>
+
+  <!-- VIEW: VOICE OVER ELEVENLABS -->
+  <section id="viewVO" class="view">
+    <div class="card">
+      <div class="ctitle"><span>🎙️ VOICE OVER &amp; AUDIO (ELEVENLABS)</span></div>
+      <label class="fld-lbl" for="voText">Teks Naskah / Dialog</label>
+      <textarea id="voText" style="min-height:95px;">Halo Bos! Divisi Voice Over dan Audio di Gedung A serta Gedung B siap bekerja penuh.</textarea>
+      <label class="fld-lbl" for="elKey">ElevenLabs API Key (tersimpan lokal di HP)</label>
+      <input type="password" id="elKey" placeholder="xi-api-key... (kosongkan untuk suara lokal HP)">
+      <label class="fld-lbl" for="elVoice">Voice ID ElevenLabs</label>
+      <input type="text" id="elVoice" value="21m00Tcm4TlvDq8ikWAM">
+      <div class="btn-row">
+        <button class="btn btn-pur btn-sm" id="btnPlayVO">▶ Putar Suara</button>
+        <button class="btn btn-grn btn-sm" id="btnSaveEL">💾 Simpan</button>
+      </div>
+      <div class="hint" id="voStatus">Siap.</div>
+    </div>
+  </section>
+
+  <!-- VIEW: KAS -->
+  <section id="viewCash" class="view">
+    <div class="card">
+      <div class="ctitle"><span>💰 ADM. KEUANGAN HRD (A + B)</span><span class="badge" id="cashBalBadge">Rp 0</span></div>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="btn btn-grn btn-sm" id="cIn">▲ Pemasukan</button>
+        <button class="btn btn-red btn-sm" id="cOut">▼ Pengeluaran</button>
+      </div>
+      <label class="fld-lbl" for="cAmt">Nominal (Rp)</label>
+      <input type="number" id="cAmt" inputmode="numeric" placeholder="50000">
+      <label class="fld-lbl" for="cDesc">Keterangan</label>
+      <input type="text" id="cDesc" placeholder="Fee proyek / Lembur / Kantin">
+      <button class="btn btn-pri btn-sm" style="margin-top:7px;" id="btnSaveCash">Simpan Transaksi</button>
+    </div>
+    <div id="cashList"></div>
+  </section>
+
+  <!-- VIEW: ATUR -->
+  <section id="viewSettings" class="view">
+    <div class="card">
+      <div class="ctitle"><span>⚙️ SIMULASI &amp; DATA</span></div>
+      <label class="fld-lbl" for="simHourMode">Mode Jam Real-Time</label>
+      <select id="simHourMode">
+        <option value="real">Ikuti Jam Asli HP (Real-Time)</option>
+        <option value="9">Simulasi 09:00 (Shift 1 Kerja)</option>
+        <option value="12">Simulasi 12:00 (Istirahat Siang — Kantor Kosong)</option>
+        <option value="21">Simulasi 21:00 (Shift 2 · Pimpinan Pulang)</option>
+        <option value="0">Simulasi 00:00 (Istirahat Malam — Kantor Kosong)</option>
+      </select>
+      <div class="btn-row">
+        <button class="btn btn-amb btn-sm" id="btnProcessStack">📂 Proses Berkas Pimpinan</button>
+        <button class="btn btn-red btn-sm" id="btnReset">Reset Data</button>
+      </div>
+      <div class="hint">Data disimpan lokal di HP menggunakan <code>localStorage</code>.</div>
+    </div>
+  </section>
+
+</div>
+
+<nav class="bnav">
+  <div class="bnav-in">
+    <button class="nb active" data-v="Office"><span class="ico">🏢</span><span>Kantor</span></button>
+    <button class="nb" data-v="ACC"><span class="ico">✅</span><span>ACC</span><span class="nbadge" id="accBadge">0</span></button>
+    <button class="nb" data-v="Clock"><span class="ico">🕒</span><span>Absen</span></button>
+    <button class="nb" data-v="VO"><span class="ico">🎙️</span><span>VO/11L</span></button>
+    <button class="nb" data-v="Cash"><span class="ico">💰</span><span>Kas</span></button>
+    <button class="nb" data-v="Settings"><span class="ico">⚙️</span><span>Atur</span></button>
+  </div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORE = 'holding_ai_game_v1';
+  const defaultState = () => ({
+    activeBuilding: 'A',
+    overtime: false,
+    simHourMode: 'real',
+    elevenKey: '',
+    elevenVoice: '21m00Tcm4TlvDq8ikWAM',
+    stackedDocs: { A: 2, B: 1 },
+    accQueue: [
+      { id: 1, b: 'A', type: 'satpam', title: 'Kurir Paket di Pos Satpam A', detail: 'Satpam A → HRD → Dirut (QC): Bawa paket komponen mic VO.', time: '09:15' },
+      { id: 2, b: 'B', type: 'hrd', title: 'Pengajuan Izin · Dev Shift 1', detail: 'HRD Shift 1: Staf Programmer minta izin keperluan keluarga besok.', time: '10:02' }
+    ],
+    txs: [{ id: 1, type: 'out', amount: 150000, desc: 'Anggaran Kantin & OB (A+B)', date: 'Hari ini' }],
+    logs: [{ time: '--:--', color: '#34d399', msg: 'Kawasan terbuka aktif: semua staf bergerak hidup & bubble dialog menyala.' }],
+    clocks: {}
+  });
+
+  let state = (() => { try { return Object.assign(defaultState(), JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) { return defaultState(); } })();
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const fmtRp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+  let toastT = null;
+  function toast(m) { const el = document.getElementById('toast'); el.textContent = m; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2300); }
+  function addLog(msg, color = '#38bdf8') { state.logs.unshift({ time: getTimeStr(), color, msg }); if (state.logs.length > 35) state.logs.length = 35; save(); renderLogs(); }
+
+  function getHour() { return state.simHourMode === 'real' ? new Date().getHours() : Number(state.simHourMode); }
+  function getTimeStr() { const d = new Date(); return `${String(getHour()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+  function getShift() { const h = getHour(); return (h >= 7 && h < 19) ? 1 : 2; }
+  function isBreakHour() { const h = getHour(); return h === 12 || h === 0; }
+  function leadersPresent() { const h = getHour(); return (h >= 7 && h < 19) || state.overtime; }
+
+  const STAFF = [
+    { id:'a_riset',   b:'A', name:'Raka',    role:'Riset',       color:'#38bdf8', home:{x:-9.5, z:-3.2}, shift:1, leader:false },
+    { id:'a_penulis', b:'A', name:'Sinta',   role:'Penulis',     color:'#fbbf24', home:{x:-6.5, z:-3.2}, shift:1, leader:false },
+    { id:'a_visual',  b:'A', name:'Bima',    role:'Visual',      color:'#22d3ee', home:{x:-3.5, z:-3.2}, shift:1, leader:false },
+    { id:'a_vo',      b:'A', name:'Tari',    role:'VO 11Labs',   color:'#fb7185', home:{x:-9.5, z:-0.2}, shift:1, leader:false },
+    { id:'a_anim',    b:'A', name:'Yoga',    role:'Animator',    color:'#60a5fa', home:{x:-6.5, z:-0.2}, shift:1, leader:false },
+    { id:'a_video',   b:'A', name:'Rani',    role:'Video Edit',  color:'#2dd4bf', home:{x:-3.5, z:-0.2}, shift:1, leader:false },
+    { id:'a_hrd',     b:'A', name:'Tegar',   role:'HRD+Keu',     color:'#818cf8', home:{x:-9.5, z:2.6},  shift:'24h', leader:false },
+    { id:'a_dir',     b:'A', name:'Hendra',  role:'Dirut QC',    color:'#f59e0b', home:{x:-5.5, z:2.6},  shift:'day', leader:true },
+    { id:'a_ob',      b:'A', name:'Joko',    role:'OB Kantin',   color:'#34d399', home:{x:-9.2, z:5.4},  shift:'24h', leader:false },
+    { id:'a_sat',     b:'A', name:'Pak Agus',role:'Satpam 24j',  color:'#94a3b8', home:{x:-6.2, z:8.2},  shift:'24h', leader:false },
+
+    { id:'b_gdes',  b:'B', name:'Zaki',    role:'Game Des',    color:'#c084fc', home:{x:3.5, z:-3.2}, shift:1, leader:false },
+    { id:'b_dev',   b:'B', name:'Rafi',    role:'Programmer',  color:'#e879f9', home:{x:6.5, z:-3.2}, shift:1, leader:false },
+    { id:'b_uiux',  b:'B', name:'Nisa',    role:'UI/UX Art',   color:'#f472b6', home:{x:9.5, z:-3.2}, shift:1, leader:false },
+    { id:'b_audio', b:'B', name:'Alif',    role:'Audio/SFX',   color:'#fb7185', home:{x:3.5, z:-0.2}, shift:1, leader:false },
+    { id:'b_qa',    b:'B', name:'Dwiki',   role:'QA Tester',   color:'#22d3ee', home:{x:6.5, z:-0.2}, shift:1, leader:false },
+    { id:'b_srv',   b:'B', name:'Fikri',   role:'Adm Server',  color:'#34d399', home:{x:9.5, z:-0.2}, shift:1, leader:false },
+    { id:'b_hrd',   b:'B', name:'Lina',    role:'HRD+Keu',     color:'#a78bfa', home:{x:3.5, z:2.6},  shift:'24h', leader:false },
+    { id:'b_dir',   b:'B', name:'Bagas',   role:'Dirut QC',    color:'#f59e0b', home:{x:7.5, z:2.6},  shift:'day', leader:true },
+    { id:'b_ob',    b:'B', name:'Budi',    role:'OB Kantin',   color:'#34d399', home:{x:9.2, z:5.4},  shift:'24h', leader:false },
+    { id:'b_sat',   b:'B', name:'Pak Dodi',role:'Satpam 24j',  color:'#94a3b8', home:{x:6.2, z:8.2},  shift:'24h', leader:false }
+  ];
+
+  const actors = STAFF.map((s, i) => ({
+    ...s,
+    x: s.home.x, z: s.home.z,
+    tx: s.home.x, tz: s.home.z,
+    phase: i * 0.7,
+    roamT: Math.random() * 2.5,
+    bubble: s.role === 'Satpam 24j' ? 'Patroli 24j 👮' : (s.role === 'OB Kantin' ? 'Kopi siap ☕' : 'Siap kerja!')
+  }));
+  const ceo = { name: 'CEO / Owner', x: -1.5, z: 4.5, color: '#fbbf24' };
+
+  const povSel = document.getElementById('povSelect');
+  actors.forEach(a => { const o = document.createElement('option'); o.value = a.id; o.textContent = `[${a.b}] ${a.name} · ${a.role}`; povSel.appendChild(o); });
+
+  const canvas = document.getElementById('world3d'), ctx = canvas.getContext('2d');
+  let camMode = 'orbit', focusX = -6.5, focusZ = 1.2, camYaw = 0.0, camPitch = 0.72, camZoom = 0.92, povId = '', drag = null, simTime = 0, lastFrame = performance.now();
+
+  function resize() {
+    const r = canvas.getBoundingClientRect(); if (r.width < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function project(x, y, z) {
+    const rx = x - focusX, rz = z - focusZ;
+    const cY = Math.cos(camYaw), sY = Math.sin(camYaw);
+    const wx = rx * cY - rz * sY, wz = rx * sY + rz * cY;
+    const cP = Math.cos(camPitch), sP = Math.sin(camPitch);
+    const py = y * cP - wz * sP;
+    const s = 24 * camZoom * (34 / (34 - wz * 0.25));
+    return { sx: canvas.clientWidth / 2 + wx * s, sy: canvas.clientHeight / 2 - py * s, d: wz, s };
+  }
+  function poly(pts, fill, stroke, lw = 1) {
+    ctx.beginPath(); ctx.moveTo(pts[0].sx, pts[0].sy);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+    ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  }
+  function box(x, y, z, w, h, d, topCol, sideCol, stroke = 'rgba(0,0,0,0.35)') {
+    const hw = w/2, hd = d/2;
+    const v = [
+      project(x-hw,y,z-hd), project(x+hw,y,z-hd), project(x+hw,y,z+hd), project(x-hw,y,z+hd),
+      project(x-hw,y+h,z-hd), project(x+hw,y+h,z-hd), project(x+hw,y+h,z+hd), project(x-hw,y+h,z+hd)
+    ];
+    poly([v[2],v[3],v[7],v[6]], sideCol, stroke, 0.7);
+    poly([v[4],v[5],v[6],v[7]], topCol, stroke, 0.7);
+  }
+  function flatRect(x, z, w, d, fill, stroke, lw = 1) {
+    const hw = w/2, hd = d/2;
+    poly([project(x-hw,0,z-hd), project(x+hw,0,z-hd), project(x+hw,0,z+hd), project(x-hw,0,z+hd)], fill, stroke, lw);
+  }
+  function tag(x, y, z, text, col) {
+    const p = project(x, y, z);
+    ctx.font = '800 8.5px monospace'; const tw = ctx.measureText(text).width + 8;
+    ctx.fillStyle = 'rgba(7,11,20,0.86)'; ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.fillRect(p.sx - tw/2, p.sy - 6.5, tw, 12); ctx.strokeRect(p.sx - tw/2, p.sy - 6.5, tw, 12);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(text, p.sx, p.sy + 2.5);
+  }
+  function speechBubble(x, y, z, text, col) {
+    const p = project(x, y, z);
+    ctx.font = '700 8.5px sans-serif';
+    const tw = ctx.measureText(text).width + 10;
+    const bx = p.sx - tw/2, by = p.sy - 13;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx, by, tw, 14, 4) : ctx.rect(bx, by, tw, 14);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center';
+    ctx.fillText(text, p.sx, by + 10);
+  }
+
+  // ===== AI ROAMING + DIALOG =====
+  function updateActors(dt) {
+    const brk = isBreakHour(), leadIn = leadersPresent();
+    actors.forEach(a => {
+      if (brk && a.role !== 'Satpam 24j') {
+        const toMushola = (a.role === 'Riset' || a.role === 'VO 11Labs' || a.role === 'Game Des' || a.role === 'Audio/SFX');
+        if (a.b === 'A') { a.tx = toMushola ? -4.2 : -8.5 + ((a.phase * 0.6) % 2.2); a.tz = 5.4; a.bubble = toMushola ? 'Ibadah 🕌' : 'Makan/Kopi ☕'; }
+        else { a.tx = toMushola ? 4.2 : 8.5 - ((a.phase * 0.6) % 2.2); a.tz = 5.4; a.bubble = toMushola ? 'Ibadah 🕌' : 'Makan/Kopi ☕'; }
+      } else if (a.leader && !leadIn) {
+        a.tx = a.b === 'A' ? -9.8 : 9.8; a.tz = 9.4; a.bubble = 'Pulang 🏠';
+      } else {
+        a.roamT = (a.roamT || 0) - dt;
+        const distNow = Math.hypot(a.tx - a.x, a.tz - a.z);
+        if (a.roamT <= 0 && distNow < 0.16) {
+          a.roamT = 1.6 + Math.random() * 3.2;
+          const r = Math.random();
+          if (a.role === 'Satpam 24j') {
+            a.tx = a.home.x + (Math.random() - 0.5) * 4.5;
+            a.tz = 8.4 + (Math.random() - 0.5) * 1.1;
+            a.bubble = r < 0.5 ? 'Patroli 24j 👮' : 'Cek gerbang';
+          } else if (a.role === 'OB Kantin') {
+            a.tx = (a.b === 'A' ? -6.5 : 6.5) + (Math.random() - 0.5) * 4.0;
+            a.tz = 5.4 + (Math.random() - 0.5) * 1.1;
+            a.bubble = r < 0.5 ? 'Antar kopi ☕' : 'Beres kantin';
+          } else if (r < 0.25) {
+            a.tx = (a.b === 'A' ? -8.4 : 8.4) + (Math.random() - 0.5) * 2.2;
+            a.tz = 5.4 + (Math.random() - 0.5) * 0.8;
+            a.bubble = 'Ngopi bentar ☕';
+          } else if (r < 0.5) {
+            a.tx = (a.b === 'A' ? -6.5 : 6.5) + (Math.random() - 0.5) * 5.0;
+            a.tz = -1.5 + (Math.random() - 0.5) * 4.0;
+            a.bubble = r < 0.37 ? 'Koordinasi 📋' : 'Diskusi tim 💬';
+          } else {
+            a.tx = a.home.x; a.tz = a.home.z;
+            a.bubble = a.leader ? 'Cek QC' : (a.role === 'VO 11Labs' ? 'Rekam VO 🎙️' : 'Kerja fokus');
+          }
+        }
+      }
+      const dx = a.tx - a.x, dz = a.tz - a.z, dist = Math.hypot(dx, dz);
+      if (dist > 0.08) {
+        const spd = 2.4 * dt;
+        a.x += (dx / dist) * Math.min(dist, spd);
+        a.z += (dz / dist) * Math.min(dist, spd);
+        a.phase += dt * 7.5;
+      } else {
+        a.phase += dt * 2.0;
+      }
+    });
+  }
+
+  function drawWorld() {
+    flatRect(0, 2.5, 28, 18, '#0b101d', '#1e293b', 1.5);
+    flatRect(0, 1.5, 2.6, 15.5, '#1e293b', '#475569', 1.2);
+    box(-1.35, 0, -1.0, 0.14, 0.75, 8.6, '#64748b', '#334155');
+    box(1.35,  0, -1.0, 0.14, 0.75, 8.6, '#64748b', '#334155');
+    box(-1.35, 0, 6.9,  0.14, 0.75, 3.6, '#64748b', '#334155');
+    box(1.35,  0, 6.9,  0.14, 0.75, 3.6, '#64748b', '#334155');
+    tag(0, 0.9, 4.4, 'GERBANG PENGHUBUNG', '#fbbf24');
+
+    // Gedung A: Programmer
+    flatRect(-6.5, -0.5, 9.2, 8.8, '#0f172a', '#38bdf8', 2);
+    flatRect(-8.4, 5.4, 5.0, 2.4, 'rgba(120,53,15,0.45)', '#f59e0b', 1.2);
+    flatRect(-4.1, 5.4, 3.2, 2.4, 'rgba(6,78,59,0.55)', '#34d399', 1.2);
+    tag(-8.4, 0.2, 6.8, 'KANTIN A + OB', '#fbbf24');
+    tag(-4.1, 0.2, 6.8, 'MUSHOLA A', '#34d399');
+    tag(-6.5, 0.2, -5.2, 'GEDUNG A · PROGRAMMER / AI', '#38bdf8');
+
+    // Gedung B: Gamer
+    flatRect(6.5, -0.5, 9.2, 8.8, '#130c24', '#c084fc', 2);
+    flatRect(8.4, 5.4, 5.0, 2.4, 'rgba(120,53,15,0.45)', '#f472b6', 1.2);
+    flatRect(4.1, 5.4, 3.2, 2.4, 'rgba(6,78,59,0.55)', '#34d399', 1.2);
+    tag(8.4, 0.2, 6.8, 'KANTIN B + OB', '#f472b6');
+    tag(4.1, 0.2, 6.8, 'MUSHOLA B', '#34d399');
+    tag(6.5, 0.2, -5.2, 'GEDUNG B · GAME & APP (GAMER)', '#c084fc');
+
+    // Parkiran & Pos Satpam
+    flatRect(-6.5, 9.2, 9.2, 2.8, '#111827', '#475569', 1);
+    flatRect(6.5, 9.2, 9.2, 2.8, '#111827', '#475569', 1);
+    [-9.2, -3.8, 3.8, 9.2].forEach((px, i) => box(px, 0.1, 9.6, 1.3, 0.55, 1.5, ['#38bdf8','#f43f5e','#c084fc','#34d399'][i], '#1e293b'));
+    box(-6.2, 0, 8.1, 1.4, 0.9, 1.1, '#475569', '#334155');
+    box(6.2,  0, 8.1, 1.4, 0.9, 1.1, '#475569', '#334155');
+    tag(-6.2, 1.2, 8.1, 'POS SATPAM A', '#94a3b8');
+    tag(6.2,  1.2, 8.1, 'POS SATPAM B', '#94a3b8');
+
+    // Meja kerja + tumpukan berkas
+    actors.forEach(a => {
+      if (a.role === 'Satpam 24j' || a.role === 'OB Kantin') return;
+      box(a.home.x, 0, a.home.z, 1.6, 0.55, 0.9, a.b === 'A' ? '#1e293b' : '#2e1065', '#0f172a', a.color);
+      if (a.leader && state.stackedDocs[a.b] > 0) {
+        const cnt = Math.min(5, state.stackedDocs[a.b]);
+        for (let k = 0; k < cnt; k++) box(a.home.x + 0.4, 0.56 + k * 0.12, a.home.z, 0.45, 0.1, 0.35, '#fbbf24', '#b45309');
+        tag(a.home.x + 0.4, 1.4, a.home.z, `${state.stackedDocs[a.b]} Berkas`, '#fbbf24');
+      }
+    });
+
+    // Gambar karakter + nama + bubble dialog
+    const drawList = [...actors, { ...ceo, isCEO: true, phase: simTime * 2, bubble: 'Kontrol Penuh' }];
+    drawList.sort((p, q) => project(p.x,0,p.z).d - project(q.x,0,q.z).d);
+    drawList.forEach(p => {
+      const bob = Math.abs(Math.sin(p.phase)) * 0.07;
+      box(p.x, 0.1 + bob, p.z, 0.48, 0.72, 0.36, p.color, '#0f172a', p.isCEO ? '#fff' : '#000');
+      box(p.x, 0.85 + bob, p.z, 0.38, 0.38, 0.36, '#f5cfa0', '#d4a373');
+      tag(p.x, 1.52 + bob, p.z, p.isCEO ? '👑 CEO (KAMU)' : `${p.name}·${p.role}`, p.color);
+      if (p.bubble) speechBubble(p.x, 2.02 + bob, p.z, p.bubble, p.color);
+    });
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now; simTime += dt;
+    updateActors(dt);
+    if (camMode === 'walk') { focusX = ceo.x; focusZ = ceo.z; }
+    else if (camMode === 'pov' && povId) { const t = actors.find(x => x.id === povId); if (t) { focusX = t.x; focusZ = t.z; } }
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (w > 10 && h > 10) { ctx.clearRect(0, 0, w, h); drawWorld(); }
+    requestAnimationFrame(frame);
+  }
+
+  async function playVO() {
+    const text = document.getElementById('voText').value.trim();
+    const st = document.getElementById('voStatus');
+    if (!text) return;
+    if (state.elevenKey.trim()) {
+      st.textContent = 'Menghubungi ElevenLabs…';
+      try {
+        const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(state.elevenVoice)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'xi-api-key': state.elevenKey.trim() },
+          body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2' })
+        });
+        if (r.ok) { const u = URL.createObjectURL(await r.blob()); new Audio(u).play(); st.textContent = '✅ Audio ElevenLabs diputar.'; return; }
+        st.textContent = `ElevenLabs HTTP ${r.status} (pakai suara lokal).`;
+      } catch (e) { st.textContent = 'Gagal koneksi ElevenLabs (pakai suara lokal).'; }
+    }
+    if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'id-ID'; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+      st.textContent = '🔊 Diputar dengan suara lokal HP.';
+    }
+  }
+
+  function renderLogs() { document.getElementById('logList').innerHTML = state.logs.slice(0, 12).map(l => `<div class="log-it" style="border-left-color:${l.color}"><b>${esc(l.time)}</b> ${esc(l.msg)}</div>`).join(''); }
+  function renderACC() {
+    const q = state.accQueue;
+    document.getElementById('accCountBadge').textContent = q.length;
+    const nb = document.getElementById('accBadge'); nb.textContent = q.length; nb.classList.toggle('show', q.length > 0);
+    document.getElementById('accList').innerHTML = q.length ? q.map(it => `
+      <div class="acc-item ${it.type}">
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;">
+          <span class="badge">GEDUNG ${it.b} · ${it.type.toUpperCase()}</span><span>${esc(it.time)}</span>
+        </div>
+        <div style="font-weight:800;margin:4px 0 2px;">${esc(it.title)}</div>
+        <div class="hint" style="margin:0 0 7px;">${esc(it.detail)}</div>
+        <div class="btn-row" style="margin-top:0;">
+          <button class="btn btn-grn btn-sm" data-acc="${it.id}">✅ ACC</button>
+          <button class="btn btn-red btn-sm" data-rej="${it.id}">❌ Tolak</button>
+        </div>
+      </div>`).join('') : '<div class="empty">Semua antrean sudah di-ACC CEO.</div>';
+    document.querySelectorAll('[data-acc]').forEach(b => b.addEventListener('click', () => {
+      const id = Number(b.dataset.acc), it = state.accQueue.find(x => x.id === id);
+      state.accQueue = state.accQueue.filter(x => x.id !== id); save(); renderACC(); addLog(`✅ CEO ACC: ${it.title}`, '#34d399'); toast('Di-ACC CEO!');
+    }));
+    document.querySelectorAll('[data-rej]').forEach(b => b.addEventListener('click', () => {
+      const id = Number(b.dataset.rej), it = state.accQueue.find(x => x.id === id);
+      state.accQueue = state.accQueue.filter(x => x.id !== id); save(); renderACC(); addLog(`❌ CEO Tolak: ${it.title}`, '#fb7185'); toast('Ditolak');
+    }));
+  }
+  function renderClock() {
+    document.getElementById('clockWinBadge').textContent = isBreakHour() ? 'ISTIRAHAT (12/00)' : `SHIFT ${getShift()}`;
+    document.getElementById('clockList').innerHTML = actors.map(a => {
+      const c = state.clocks[a.id];
+      const st = a.leader && !leadersPresent() ? 'Pulang Malam' : (isBreakHour() && a.role !== 'Satpam 24j' ? 'Kantin/Mushola' : (c ? `Masuk ${c}` : 'Aktif'));
+      return `<div class="row-item"><div><b>[${a.b}] ${a.name}</b> · ${a.role}<div style="font-size:10px;color:var(--muted)">${st}</div></div><button class="mbtn" data-clk="${a.id}">${c ? '✓ Absen' : 'Check-Clock'}</button></div>`;
+    }).join('');
+    document.querySelectorAll('[data-clk]').forEach(b => b.addEventListener('click', () => { state.clocks[b.dataset.clk] = getTimeStr(); save(); renderClock(); toast('Check-Clock tercatat!'); }));
+  }
+  function renderCash() {
+    let bal = 0; state.txs.forEach(t => bal += t.type === 'in' ? +t.amount : -t.amount);
+    document.getElementById('cashBalBadge').textContent = fmtRp(bal);
+    document.getElementById('cashList').innerHTML = state.txs.map(t => `<div class="row-item"><div><b>${esc(t.desc)}</b><div style="font-size:10px;color:var(--muted)">${esc(t.date)}</div></div><span style="font-family:var(--mono);color:${t.type==='in'?'#34d399':'#fb7185'}">${t.type==='in'?'+':'-'}${fmtRp(t.amount)}</span></div>`).join('');
+  }
+  function updateHeader() {
+    document.getElementById('clockTxt').textContent = getTimeStr();
+    document.getElementById('shiftPill').textContent = isBreakHour() ? 'ISTIRAHAT' : `SHIFT ${getShift()}`;
+    const b = state.activeBuilding;
+    document.getElementById('swA').className = 'sw-btn' + (b === 'A' ? ' activeA' : '');
+    document.getElementById('swB').className = 'sw-btn' + (b === 'B' ? ' activeB' : '');
+    document.getElementById('cmdTitle').textContent = `⚡ PERINTAH CEO — GEDUNG ${b}`;
+    document.getElementById('stackBadge').textContent = `Berkas Pimpinan: ${state.stackedDocs[b] || 0}`;
+    const ot = document.getElementById('btnOvertime');
+    ot.textContent = state.overtime ? '🌙 Lembur: ON' : '🌙 Lembur: OFF';
+    ot.classList.toggle('ot-on', state.overtime);
+  }
+  function setBuilding(b) {
+    state.activeBuilding = b; save();
+    if (camMode !== 'walk') { camMode = 'orbit'; povId = ''; povSel.value = ''; focusX = b === 'A' ? -6.5 : 6.5; focusZ = 1.2; updateCamUI(); }
+    updateHeader();
+  }
+  function updateCamUI() {
+    document.getElementById('modeOrbit').classList.toggle('active', camMode === 'orbit');
+    document.getElementById('modeWalk').classList.toggle('walk', camMode === 'walk');
+    document.getElementById('dpadBox').classList.toggle('show', camMode === 'walk');
+    document.getElementById('tpBox').classList.toggle('show', camMode === 'walk');
+    document.getElementById('hudCamMode').textContent = camMode === 'walk' ? '🚶 Keliling CEO' : (camMode === 'pov' ? `👁 POV: ${povId}` : '🎥 Orbit Bebas');
+  }
+
+  document.getElementById('swA').addEventListener('click', () => setBuilding('A'));
+  document.getElementById('swB').addEventListener('click', () => setBuilding('B'));
+  document.getElementById('modeOrbit').addEventListener('click', () => { camMode = 'orbit'; povSel.value = ''; updateCamUI(); });
+  document.getElementById('modeWalk').addEventListener('click', () => { camMode = 'walk'; povSel.value = ''; camZoom = 1.25; updateCamUI(); toast('Pakai D-Pad untuk keliling!'); });
+  povSel.addEventListener('change', e => { if (e.target.value) { povId = e.target.value; camMode = 'pov'; camZoom = 1.45; } else camMode = 'orbit'; updateCamUI(); });
+
+  document.querySelectorAll('[data-mv]').forEach(btn => btn.addEventListener('click', () => {
+    const step = 0.85, m = btn.dataset.mv;
+    if (m === 'up') ceo.z -= step;
+    if (m === 'down') ceo.z += step;
+    if (m === 'left') ceo.x -= step;
+    if (m === 'right') ceo.x += step;
+    ceo.x = Math.max(-11, Math.min(11, ceo.x)); ceo.z = Math.max(-4.5, Math.min(10.5, ceo.z));
+  }));
+  document.getElementById('tpA').addEventListener('click', () => { ceo.x = -6.5; ceo.z = 2.0; setBuilding('A'); });
+  document.getElementById('tpB').addEventListener('click', () => { ceo.x = 6.5; ceo.z = 2.0; setBuilding('B'); });
+  document.getElementById('tpGate').addEventListener('click', () => { ceo.x = 0; ceo.z = 4.4; });
+
+  document.getElementById('zIn').addEventListener('click', () => camZoom = Math.min(2.0, camZoom + 0.15));
+  document.getElementById('zOut').addEventListener('click', () => camZoom = Math.max(0.55, camZoom - 0.15));
+  document.getElementById('rotL').addEventListener('click', () => camYaw -= 0.3);
+  document.getElementById('rotR').addEventListener('click', () => camYaw += 0.3);
+  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('pointermove', e => { if (!drag || camMode !== 'orbit') return; focusX -= (e.clientX - drag.x) * 0.04; focusZ -= (e.clientY - drag.y) * 0.04; drag = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('pointerup', () => drag = null);
+
+  document.getElementById('btnOvertime').addEventListener('click', () => { state.overtime = !state.overtime; save(); updateHeader(); addLog(state.overtime ? '🌙 Lembur CEO aktif.' : '☀️ Lembur dimatikan.', '#fbbf24'); });
+  document.getElementById('btnToggleOT2').addEventListener('click', () => { state.overtime = !state.overtime; save(); updateHeader(); renderClock(); });
+  document.getElementById('btnBreakSim').addEventListener('click', () => { state.simHourMode = state.simHourMode === '12' ? 'real' : '12'; save(); updateHeader(); toast(state.simHourMode === '12' ? 'Simulasi 12:00: Semua ke Kantin/Mushola!' : 'Kembali ke jam asli HP'); });
+
+  document.getElementById('btnSendJob').addEventListener('click', () => {
+    const cmd = document.getElementById('cmdInput').value.trim(); if (!cmd) return toast('Tulis perintah dulu');
+    const b = state.activeBuilding;
+    if (!leadersPresent()) {
+      state.stackedDocs[b] = (state.stackedDocs[b] || 0) + 1;
+      addLog(`📂 Pimpinan Gedung ${b} pulang — berkas menumpuk di meja Dirut.`, '#fbbf24');
+    } else {
+      state.accQueue.unshift({ id: Date.now(), b, type: 'proyek', title: `Proyek Gedung ${b}: ${cmd.slice(0,36)}`, detail: 'Sudah lolos Manajer, Dirut (QC), & HRD. Menunggu ACC CEO.', time: getTimeStr() });
+      addLog(`✅ Paket Gedung ${b} naik ke antrean ACC CEO.`, '#34d399');
+    }
+    document.getElementById('cmdInput').value = ''; save(); updateHeader(); renderACC(); toast('Terkirim!');
+  });
+  document.getElementById('btnSimEvent').addEventListener('click', () => {
+    const b = state.activeBuilding;
+    state.accQueue.unshift({ id: Date.now(), b, type: Math.random() > 0.5 ? 'satpam' : 'hrd', title: Math.random() > 0.5 ? `Tamu/Kurir di Pos Satpam ${b}` : `Pelamar Baru via HRD ${b}`, detail: 'Wajib lapor → HRD → Dirut (QC) → ACC CEO.', time: getTimeStr() });
+    save(); renderACC(); toast('Laporan baru masuk antrean ACC!');
+  });
+
+  document.getElementById('btnClockAll').addEventListener('click', () => { actors.forEach(a => state.clocks[a.id] = getTimeStr()); save(); renderClock(); toast('Semua staf Check-Clock!'); });
+  document.getElementById('btnSaveEL').addEventListener('click', () => { state.elevenKey = document.getElementById('elKey').value.trim(); state.elevenVoice = document.getElementById('elVoice').value.trim() || '21m00Tcm4TlvDq8ikWAM'; save(); toast('ElevenLabs disimpan'); });
+  document.getElementById('btnPlayVO').addEventListener('click', playVO);
+
+  let cType = 'in';
+  document.getElementById('cIn').addEventListener('click', () => cType = 'in');
+  document.getElementById('cOut').addEventListener('click', () => cType = 'out');
+  document.getElementById('btnSaveCash').addEventListener('click', () => {
+    const amt = +document.getElementById('cAmt').value, desc = document.getElementById('cDesc').value.trim();
+    if (!amt || !desc) return;
+    state.txs.unshift({ id: Date.now(), type: cType, amount: amt, desc, date: getTimeStr() });
+    document.getElementById('cAmt').value = ''; document.getElementById('cDesc').value = ''; save(); renderCash(); toast('Tersimpan');
+  });
+
+  document.getElementById('simHourMode').addEventListener('change', e => { state.simHourMode = e.target.value; save(); updateHeader(); renderClock(); });
+  document.getElementById('btnProcessStack').addEventListener('click', () => {
+    ['A','B'].forEach(b => {
+      if (state.stackedDocs[b] > 0) {
+        state.accQueue.unshift({ id: Date.now() + (b==='B'?1:0), b, type: 'proyek', title: `${state.stackedDocs[b]} Berkas Malam Gedung ${b}`, detail: 'Sudah disaring Dirut pagi ini → siap ACC CEO.', time: getTimeStr() });
+        state.stackedDocs[b] = 0;
+      }
+    });
+    save(); updateHeader(); renderACC(); toast('Berkas malam diproses ke ACC!');
+  });
+  document.getElementById('btnReset').addEventListener('click', () => { localStorage.removeItem(STORE); state = defaultState(); save(); updateHeader(); renderACC(); renderClock(); renderCash(); renderLogs(); toast('Data direset'); });
+
+  document.querySelectorAll('.nb').forEach(btn => btn.addEventListener('click', () => {
+    const v = btn.dataset.v;
+    document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+    document.getElementById('view' + v).classList.add('active');
+    document.querySelectorAll('.nb').forEach(b => b.classList.toggle('active', b === btn));
+    if (v === 'Office') setTimeout(resize, 20);
+    if (v === 'ACC') renderACC();
+    if (v === 'Clock') renderClock();
+    if (v === 'Cash') renderCash();
+    if (v === 'Settings') document.getElementById('simHourMode').value = state.simHourMode;
+    if (v === 'VO') { document.getElementById('elKey').value = state.elevenKey; document.getElementById('elVoice').value = state.elevenVoice; }
+  }));
+
+  window.addEventListener('resize', resize);
+  resize(); updateHeader(); renderLogs(); renderACC(); setInterval(updateHeader, 15000);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
